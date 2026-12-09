@@ -10,10 +10,10 @@ on:
     inputs:
       android_personas:
         description: Android personas from personas.json (comma-separated, all = every Android persona, none = skip Android)
-        default: "anna,malik"
+        default: "zoe,anna"
       ios_personas:
-        description: iOS personas from personas.json (comma-separated, all = every iOS persona, none = skip iOS)
-        default: "clara,jonas"
+        description: iOS personas from personas.json (FluxBoard is Android-only: leave none)
+        default: "none"
       web_personas:
         description: Web personas from personas.json, a phone's browser on web_url (comma-separated, all = every web persona, none = skip the web)
         default: "none"
@@ -21,20 +21,20 @@ on:
         description: "Address of the site or web app for the web personas (https://...)"
         default: ""
       app_dir:
-        description: App folder (where package.json is)
-        default: demo-app
+        description: App folder (root of the app repo, where gradlew is)
+        default: "."
       app_id:
         description: Android package / iOS bundle id (if a platform uses another id, the one inside its built app is used)
-        default: com.example.tinytodo
+        default: com.uncoalesced.stickykeys
       framework:
         description: auto, flutter, expo, react-native, capacitor, nativescript, kmp, native or maui
-        default: auto
+        default: native
       android_build:
-        description: "Custom Android build command or prebuilt download (optional, then set apk_path)"
-        default: ""
+        description: "Custom Android build command or prebuilt download (optional, then set apk_path). Default builds only the app module: a plain assembleDebug also builds baselineprofile and the APK lookup could pick that one"
+        default: "chmod +x gradlew && ./gradlew :app:assembleDebug"
       apk_path:
-        description: Path of the .apk produced by android_build
-        default: ""
+        description: Path of the .apk produced by android_build, relative to app_dir
+        default: app/build/outputs/apk/debug/app-debug.apk
       ios_build:
         description: "Custom iOS build command or prebuilt download (optional, then set ios_app_path)"
         default: ""
@@ -46,12 +46,12 @@ on:
         default: ""
       source_repo:
         description: owner/name of the app repo (empty = this repo)
-        default: ""
+        default: uncoalesced/fluxboard
       ref:
         description: Branch, tag or full SHA of the app repo (empty = default branch)
         default: ""
       brief:
-        description: Agent brief file
+        description: Agent brief file (AGENT_BRIEF.md = the keyboard walkthrough; briefs/settings.md = the FluxBoard app screens)
         default: AGENT_BRIEF.md
       bug_report:
         description: "Bug to reproduce instead of exploring: an issue (owner/repo#123 or its URL) or the steps as text. Agents follow it: read it first"

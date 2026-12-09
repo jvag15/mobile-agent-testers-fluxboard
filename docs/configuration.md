@@ -1,11 +1,22 @@
-# Test your own app
+# Configuration
 
-English · [简体中文](../i18n/zh-CN/docs/configuration.md) · [日本語](../i18n/ja/docs/configuration.md) · [Español](../i18n/es/docs/configuration.md) · [Português](../i18n/pt-BR/docs/configuration.md) · [Tiếng Việt](../i18n/vi/docs/configuration.md) · [Türkçe](../i18n/tr/docs/configuration.md) · [Deutsch](../i18n/de/docs/configuration.md) · [हिन्दी](../i18n/hi/docs/configuration.md) · [한국어](../i18n/ko/docs/configuration.md) · [العربية](../i18n/ar/docs/configuration.md) · [Русский](../i18n/ru/docs/configuration.md) · [Bahasa Indonesia](../i18n/id/docs/configuration.md) · [Italiano](../i18n/it/docs/configuration.md)
+This copy is set up for FluxBoard, so the defaults already point at it:
+
+| Input | FluxBoard default |
+|---|---|
+| `source_repo` | `uncoalesced/fluxboard` (`ref` empty = its default branch) |
+| `app_dir`, `app_id` | `.` and `com.uncoalesced.stickykeys` |
+| `framework` | `native` |
+| `android_build`, `apk_path` | `chmod +x gradlew && ./gradlew :app:assembleDebug`, `app/build/outputs/apk/debug/app-debug.apk`. A plain `assembleDebug` also builds the `baselineprofile` module, and the harness takes the first APK it finds |
+| `android_personas` | `zoe,anna`; `ios_personas` and `web_personas` stay `none` |
+| `brief` | `AGENT_BRIEF.md` (the keyboard walkthrough); `briefs/settings.md` walks the app's own screens |
 
 ```bash
-gh workflow run agent-testers.yml -f source_repo=you/app -f app_id=com.you.app \
-  -f android_personas=anna,malik -f ios_personas=clara,jonas
+gh workflow run agent-testers.yml -f android_personas=zoe,ben,grace -f ref=main
 ```
+
+The input reference below comes from the upstream project and still applies. Where it mentions
+iOS, web or a demo app, ignore it: FluxBoard is Android-only.
 
 | Input | |
 |---|---|

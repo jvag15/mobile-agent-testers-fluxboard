@@ -1,146 +1,96 @@
-<div align="center">
+# FluxBoard agent testers
 
-<img src="assets/logo.svg" alt="" width="96" height="96">
+Claude Code agents that test the [FluxBoard](https://github.com/uncoalesced/fluxboard) keyboard on
+Android emulators, one phone per persona, in parallel on GitHub Actions. Each agent builds on the
+same debug APK, uses FluxBoard as the phone's keyboard, types by tapping real keys, and writes a
+bug report with screenshots.
 
-# mobile-agent-testers
+Built on [mobile-agent-testers](https://github.com/pierridotite/mobile-agent-testers) by Pierre
+Raffalli (MIT). See [NOTICE](NOTICE).
 
-**20 AI testers on 20 different phones, in parallel, on GitHub's free runners.**
+## What a run does
 
-[![Tests](https://github.com/pierridotite/mobile-agent-testers/actions/workflows/tests.yml/badge.svg)](https://github.com/pierridotite/mobile-agent-testers/actions/workflows/tests.yml)
-[![Stars](https://img.shields.io/github/stars/pierridotite/mobile-agent-testers?style=flat)](https://github.com/pierridotite/mobile-agent-testers/stargazers)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-![iOS + Android](https://img.shields.io/badge/platforms-iOS%20%2B%20Android-blue)
-![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-orange)
+1. Builds `uncoalesced/fluxboard` (debug, `:app:assembleDebug`) on a GitHub runner.
+2. For each persona in `personas.json`, boots an emulator with that persona's Android version,
+   language, font size, theme, contrast and network, installs the APK, and makes FluxBoard the
+   active keyboard (`ime enable` + `ime set`, read back and checked; the run stops if it did not take).
+3. Opens a text field that cannot send anything and hands the phone to an agent following
+   [AGENT_BRIEF.md](AGENT_BRIEF.md): typing, shift and caps, long-press alternates, space-bar
+   scrub, autocorrect and suggestions, number and symbol pages, emoji, clipboard, password-field
+   behaviour, layout against the system bars, landscape and accessibility.
+4. Encrypts everything with `results_public.pem` before upload, because the logs of a public repo
+   are public. Only the holder of the private key can read the reports.
 
-**[Examples](docs/examples.md)** · **[Dashboard demo](https://pierridotite.github.io/mobile-agent-testers/)** · **[Compare](docs/compare.md)** · **[FAQ](docs/faq.md)** · **[Personas](personas.json)** · **[Contributing](CONTRIBUTING.md)**
+Why the agents can't use `adb shell input text` here: it writes straight into the field and never
+reaches the keyboard. It is blocked, along with `force-stop`, `pm clear` and `ime`, which would
+unbind FluxBoard and leave the agent testing a different keyboard.
 
-<sub>English · [简体中文](i18n/zh-CN/README.md) · [日本語](i18n/ja/README.md) · [Español](i18n/es/README.md) · [Português](i18n/pt-BR/README.md) · [Tiếng Việt](i18n/vi/README.md) · [Türkçe](i18n/tr/README.md) · [Deutsch](i18n/de/README.md) · [हिन्दी](i18n/hi/README.md) · [한국어](i18n/ko/README.md) · [العربية](i18n/ar/README.md) · [Русский](i18n/ru/README.md) · [Bahasa Indonesia](i18n/id/README.md) · [Italiano](i18n/it/README.md)</sub>
+## One-time setup
 
-<a href="https://www.linkedin.com/in/pierre-raffalli/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/linkedin-follow-dark.svg"><img src="assets/linkedin-follow-light.svg" alt="Follow Pierre Raffalli on LinkedIn" width="160" height="54"></picture></a><br>
-<a href="https://trendshift.io/repositories/371956?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-371956" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/371956/daily?language=Python" alt="pierridotite%2Fmobile-agent-testers | Trendshift" width="250" height="55"/></a>
-<a href="https://trendshift.io/repositories/371956?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-371956" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/371956/daily" alt="pierridotite%2Fmobile-agent-testers | Trendshift" width="250" height="55"/></a>
-
-</div>
-
-<p align="center"><a href="assets/launch-video.mp4"><img src="assets/launch-video.gif" alt="Launch video, 26 seconds. First, real screen recordings of 20 AI testers using LocalSend at the same time: 10 Android emulators and 10 iOS Simulators in 14 languages, each phone showing how many issues it reported, 103 in all. Then the dashboard's map of the demo app: every screen, one colored lane per tester, a bug turned into a test, and a path replayed with no model. Opens the video with sound." width="100%"></a><br>
-<sub>The phones are real screen recordings of the LocalSend run; the map is the dashboard on the <a href="demo-app/">demo app</a>. <a href="assets/launch-video.mp4">Video with sound (MP4)</a> · <a href="assets/localsend-20.mp4">The 20 phones, full recording</a> · <a href="docs/runs/localsend-20.md">The run, device by device</a></sub></p>
-
-No test scripts to write. Each tester is a Claude Code agent with its own iOS
-Simulator or Android emulator on GitHub Actions. It plays a persona (iPhone SE
-in Swedish at the largest text size, Pixel 7 at 200%, iPad in German, Arabic
-right to left...), uses your app like a new user (or runs through the feature you
-point it at) and writes a bug report with screenshots. Flutter, React Native, Expo, native Kotlin and Swift, Kotlin
-Multiplatform, Capacitor and .NET MAUI.
-
-GitHub's runners are free for public repos. You only pay for the model, with your
-Claude subscription or API key: about $0.15 to $0.55 per phone in [these runs](docs/runs/).
-
-## Quick start
+The key pair and the passphrase secret are already handled when this repo is set up. You add the model
+credential yourself:
 
 ```bash
-gh repo create my-testers --public --template pierridotite/mobile-agent-testers --clone
-cd my-testers && ./setup.sh           # key pair + secrets + Claude token (Windows: .\setup.ps1)
-gh workflow run agent-testers.yml     # demo: 2 Android + 2 iOS testers, ~20 min
-bash scripts/collect.sh <run id>      # decrypts reports, writes runs/<id>/SUMMARY.md
+claude setup-token                                   # prints a token for a Claude subscription
+gh secret set CLAUDE_CODE_OAUTH_TOKEN                # paste it
+# or an Anthropic API key:  gh secret set ANTHROPIC_API_KEY
 ```
 
-Then on your own app:
+### Another model provider
+
+Any API that speaks Anthropic's Messages format works through `llm_base_url` and the `LLM_API_KEY`
+secret ([docs/cheaper-models.md](docs/cheaper-models.md) lists endpoints). OpenAI and NVIDIA NIM
+speak the OpenAI format, so they need a translating proxy in between, or go through OpenRouter:
 
 ```bash
-gh workflow run agent-testers.yml -f source_repo=you/app -f app_id=com.you.app \
-  -f android_personas=anna,malik -f ios_personas=clara,jonas
+gh secret set LLM_API_KEY
+gh workflow run agent-testers.yml -f llm_base_url=https://openrouter.ai/api -f model=<model that reads images> -f android_personas=zoe
 ```
 
-Or let Claude set it up for you: `/plugin marketplace add pierridotite/mobile-agent-testers`, then `/plugin install mobile-agent-testers@mobile-agent-testers`.
+The agents steer from screenshots, so the model must take image input and call tools reliably.
 
-Every input (builds, briefs, bug reports, cheaper models, build arguments, video) and the supported frameworks: [docs/configuration.md](docs/configuration.md).
+## Run it
 
-<details>
-<summary>What the demo run finds</summary>
+```bash
+gh workflow run agent-testers.yml                          # zoe + anna on FluxBoard main
+gh workflow run agent-testers.yml -f android_personas=all  # every Android persona
+gh workflow run agent-testers.yml -f ref=<branch-or-sha> -f android_personas=zoe,ben
+gh workflow run agent-testers.yml -f brief=briefs/settings.md -f android_personas=grace   # the app's own screens
+gh workflow run agent-testers.yml -f bug_report="owner/repo#123"                          # reproduce one reported bug
+gh workflow run agent-testers.yml -f map=robot -f android_personas=zoe                    # no model, no credit
+gh run watch
+bash scripts/collect.sh <run id>      # decrypts into runs/<id>/, writes SUMMARY.md
+```
 
-The demo app has [11 deliberate bugs](demo-app/BUGS.md). In [one run](docs/runs/), the 4 demo testers found 9 of them (2 to 7 minutes per agent, about 21 minutes for the whole run, builds included), plus real issues nobody planted (a button under the Android nav bar, no data kept after a relaunch). Model usage: $0.87 for the 4.
+Inputs are listed in [docs/configuration.md](docs/configuration.md).
 
-</details>
+## Personas
 
-## What it does
+[personas.json](personas.json) has Android personas for a keyboard: a glide-typing developer (`zoe`),
+an Android 8 phone for the minSdk floor (`ben`), the newest Android with gesture navigation (`tariq`),
+text sizes from 115% to 200%, a tablet, right-to-left, Turkish and emoji input, a colour-blind rider and
+a flaky network. The iOS and web personas from the upstream project are still there but unused:
+FluxBoard is Android-only.
 
-Each persona explores your app like a new user and reports what gets in the way, with numbered screenshots. A run can also follow one feature end to end, reproduce a bug report, write an improvement report, compare two versions or test a website on phones. One use per run, set with the inputs above.
+## Limits
 
-<details>
-<summary>The six uses, one by one</summary>
+- Debug build, not the signed release: no R8, so it can be slower, and bugs that only exist after
+  minification will not show. Release-only problems still need a device pass.
+- `adb` cannot draw a glide with a corner, hold-then-drag on backspace, or multi-touch. The brief tells
+  agents to say so rather than report them.
+- An agent types a few words per screenshot, so a run costs more than upstream's $0.15 to $0.55 per
+  phone figure. Start with one or two personas and read their screenshots before filing anything.
+- A model's report is a lead, not a verdict. Open the screenshots.
 
-| Use | What you get |
-|---|---|
-| **Explore like new users** (default) | Each persona tries to reach its goal and reports what gets in the way, with numbered screenshots. |
-| **Run one feature end to end** | Your brief sends every agent through a whole mechanic: taps, swipes, typing, relaunches, deep links. [AnkiDroid's](briefs/ankidroid.md) found the Back field of a new card hidden behind the keyboard. |
-| **Reproduce a bug report** | Each phone answers yes, no or unclear, with screenshots ([brief](briefs/reproduce.md)). |
-| **Get an improvement report** | Where each persona hesitated, what it expected, what to change first ([brief](briefs/improve.md)). |
-| **Compare two versions** | The same personas on two branches or builds, then one table of goals, scores and issues ([how](docs/compare-versions.md)). |
-| **Test a website on phones** | The same personas in a phone's browser, on any site or web app. It runs on free Linux runners ([configuration](docs/configuration.md)). |
+## Privacy
 
-</details>
+No server, no analytics. Builds and agents run on your GitHub runners with your credentials, the
+tested app's analytics hosts are blocked, and results are encrypted. See [PRIVACY.md](PRIVACY.md).
 
-Any Anthropic-compatible model works, from Claude Haiku to OpenRouter, DeepSeek, Kimi, GLM, MiniMax or Qwen; findings are only as good as the model's reading of screenshots ([docs/cheaper-models.md](docs/cheaper-models.md)). Maestro or Appium run the tests you write; these agents look for what nobody thought to test ([how it compares](docs/compare.md)).
+## Tests
 
-## See every screen on one map
+```bash
+python3 -m unittest discover -s tests
+```
 
-<a href="https://pierridotite.github.io/mobile-agent-testers/"><img src="assets/dashboard.png" alt="The map of LocalSend: every screen as a card, read left to right from the launch, a colored line for each tester, dashed lines where only the robot went, an overview on the right" width="100%"></a>
-
-Every screen the testers reached, with the path of each one in its own color and a heat map of where they tapped. Pick a device in the Device menu to see the screens in its shape (phone or tablet) and its own heat map. Comment a screen, or turn what is wrong on it into a check.
-
-<p align="center"><a href="https://pierridotite.github.io/mobile-agent-testers/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/demo-try-dark.svg"><img src="assets/demo-try-light.svg" alt="Try the live demo in your browser" width="190" height="54"></picture></a></p>
-
-On your own run: `python3 scripts/dashboard.py runs/<id>`. It runs on your machine and the results never leave it ([docs/dashboard.md](docs/dashboard.md)).
-
-## Every bug becomes a test
-
-A tester that finds a bug took a path no script would have written. Each Android tester keeps that path as a trace, with each tap named after the element under the finger. With `-f replay_path=true`, the path replays on the same phone right after the agent, with no model. A check added on the map makes the bug part of the test: the replay says `bug` while it is there and `fixed` once it is gone ([docs/replay.md](docs/replay.md)).
-
-The traces follow Explore-Compile-Replay, my open format that compiles an agent's path into a [Maestro](https://maestro.dev) flow. Android only for now; ECR is an early draft.
-
-<p align="center"><a href="https://github.com/pierridotite/explore-compile-replay"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/ecr-button-dark.svg"><img src="assets/ecr-button-light.svg" alt="Explore-Compile-Replay: every bug becomes a test" width="320" height="54"></picture></a></p>
-
-## Real runs
-
-Open-source apps, with nothing planted. On [LocalSend](https://github.com/localsend/localsend) (Flutter, 100k stars), 20 phones in 14 languages found 46 distinct bugs in 69 minutes, for $4.62 of model usage. One is a blocker: on an iPhone SE in Swedish at the largest text size, you can't send a text message at all.
-
-<details>
-<summary>The three runs: LocalSend, AnkiDroid, Flutter's animations sample</summary>
-
-| App | Phones | What the agents found | Time, model usage |
-|---|---|---|---|
-| [LocalSend](https://github.com/localsend/localsend) (Flutter, 100k stars) | 20: 10 Android, 10 iOS, 14 languages | 46 distinct bugs, 1 blocker: on an iPhone SE in Swedish at the largest text size, you can't send a text message at all | 69 min, $4.62 |
-| [AnkiDroid](https://github.com/ankidroid/Anki-Android) (Kotlin, 12k stars, release APK) | 10 Android | 43 distinct issues, among them answer buttons cut in half at 200% font and "Get started" left in English in three languages | under 10 min, $4.69 |
-| [Flutter's animations sample](https://github.com/flutter/packages/tree/main/packages/animations/example) | 1 Android, 1 iOS | The same typo, reported by both agents on their own, and an app that ignores dark mode | 19 min, $0.47 |
-
-</details>
-
-34 of LocalSend's 46 bugs had nothing to do with text size or accessibility: broken flows, silent failures, missing translations, tablet layouts. Screenshots, every finding and the commands to run them again: [docs/examples.md](docs/examples.md).
-
-## Contributing
-
-[Issues are ready to take](https://github.com/pierridotite/mobile-agent-testers/issues/9), some of them [good first issues](https://github.com/pierridotite/mobile-agent-testers/labels/good%20first%20issue): new personas, another agent CLI, GitLab CI, translations. Comment on the one you take so two people don't build the same thing. [CONTRIBUTING.md](CONTRIBUTING.md) says where each one starts and how to test it offline. Merged a pull request, or ran it on your app? [Show your work](docs/share.md).
-
-## Hosted version for teams (exploring)
-
-The workflow here stays free, open source and complete. I'm exploring a hosted version for teams with private apps: macOS runners included (on a private repo, GitHub counts each macOS minute ten times) and a web dashboard to share the reports with the whole team, product managers included.
-
-Would that help your team? [Answer three questions](https://github.com/pierridotite/mobile-agent-testers/issues/new?template=teams.yml) or [write to me on LinkedIn](https://www.linkedin.com/in/pierre-raffalli/). Already ran it on your app? [Tell me what it found and what got in the way](https://github.com/pierridotite/mobile-agent-testers/issues/new?template=usage-feedback.yml).
-
-## Star history
-
-[![Star History Chart](https://api.star-history.com/svg?repos=pierridotite/mobile-agent-testers&type=Date)](https://star-history.com/#pierridotite/mobile-agent-testers&Date)
-
-## Credits
-
-[Claude Code](https://docs.claude.com/en/docs/claude-code) ·
-[AXe](https://github.com/cameroncooke/axe) ·
-[android-emulator-runner](https://github.com/ReactiveCircus/android-emulator-runner)
-
-## Contributors
-
-Thanks to everyone who has contributed. Want to help? [Start here](CONTRIBUTING.md).
-
-<a href="https://github.com/pierridotite/mobile-agent-testers/graphs/contributors"><img src="https://contrib.rocks/image?repo=pierridotite/mobile-agent-testers" alt="Contributors" /></a>
-
-Made by Pierre Raffalli · [LinkedIn](https://www.linkedin.com/in/pierre-raffalli/) · [GitHub](https://github.com/pierridotite) · MIT license
+[MIT license](LICENSE).

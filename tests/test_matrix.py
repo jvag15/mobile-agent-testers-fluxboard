@@ -237,7 +237,7 @@ class Personas(unittest.TestCase):
                     self.assertTrue(d["simulator"].startswith(("iPhone", "iPad")))
                     self.assertIsInstance(d["ios"], int)
                 else:
-                    self.assertIn(d["android_api"], range(29, 37))
+                    self.assertIn(d["android_api"], range(26, 37))
                     self.assertTrue(0.8 <= float(d["font_scale"]) <= 2.0)
                     self.assertTrue(d["profile"] and d["name"])
 

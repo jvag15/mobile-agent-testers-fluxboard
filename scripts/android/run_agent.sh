@@ -29,6 +29,28 @@ export APP_ID
 # scripts/device_state.py already refuses such a value; the same rule applies here.
 case "$APP_ID" in ""|*[!A-Za-z0-9._-]*) echo "::error::invalid app id from the APK or app_id: refusing to pass it to adb"; exit 1 ;; esac
 adb install -r -g app.apk || adb install -r app.apk
+# FluxBoard is an input method, so the phone has to use it before anything is typed.
+# The component is built from the package inside the APK. Enabling can lag the install by a
+# second or two ("Unknown id"), hence the retries, and the result is read back: a run that
+# silently tested the stock keyboard would be worse than a run that stops.
+IME_ID="$APP_ID/.keyboardcore.ime.StickyKeysIME"
+HAS_IME=false
+if adb shell ime list -a -s 2>/dev/null | grep -q "^$APP_ID/"; then HAS_IME=true; fi
+bind_ime() {
+  [ "$HAS_IME" = true ] || return 0
+  local i
+  for i in 1 2 3 4 5 6 7 8; do
+    adb shell ime enable "$IME_ID" >/dev/null 2>&1
+    adb shell ime set "$IME_ID" >/dev/null 2>&1
+    [ "$(adb shell settings get secure default_input_method | tr -d '')" = "$IME_ID" ] && { echo "Keyboard bound: $IME_ID"; return 0; }
+    sleep 2
+  done
+  echo "::error::could not make $IME_ID the active keyboard: the run would test the stock one"
+  return 1
+}
+# The emulator reports a hardware keyboard, and Android then hides the on-screen one.
+adb shell settings put secure show_ime_with_hard_keyboard 1
+bind_ime || exit 1
 adb shell settings put system font_scale "${FONT_SCALE:-1.0}"
 [ "${THEME:-light}" = dark ] && adb shell cmd uimode night yes
 # High contrast text and color blindness filter. Animations are already off on every emulator (disable-animations in the workflow).
@@ -118,7 +140,14 @@ export ECR_REAL_ADB
 # The app under test writes the text this agent reads, so a tool grant is a trust boundary.
 # Read is the files the briefs name (not the workspace: .git/config holds a token), writes stay
 # in results/. No `cat`: Read covers the same files.
-ALLOWED="Bash(adb:*),Bash(python3 scripts/android/screen.py:*),Bash(python3 scripts/android/type.py:*),Bash(sleep:*),Bash(ls:*),Bash(mkdir:*),Read(AGENT_BRIEF.md),Read(briefs/**),Read(personas.json),Read(bug_report.md),Read(results/**),Write(./results/**),Edit(./results/**)"
+# type.py is left out on purpose, and `adb shell input text` is denied below: both inject text straight into
+# the focused view and never reach the keyboard, so a keyboard test that uses them measures nothing.
+ALLOWED="Bash(adb:*),Bash(python3 scripts/android/screen.py:*),Bash(sleep:*),Bash(ls:*),Bash(mkdir:*),Read(AGENT_BRIEF.md),Read(briefs/**),Read(personas.json),Read(bug_report.md),Read(results/**),Write(./results/**),Edit(./results/**)"
+DENIED=""
+if [ "$HAS_IME" = true ]; then
+  # force-stop, pm clear and uninstall of this package unbind the keyboard: Android then switches to another one
+  DENIED='Bash(adb shell input text:*),Bash(adb shell ime:*),Bash(adb shell settings put secure default_input_method:*),Bash(adb shell am force-stop:*),Bash(adb shell pm clear:*),Bash(adb shell pm uninstall:*),Bash(adb uninstall:*),Bash(adb install:*)'
+fi
 SETTINGS="Device: ${DEVICE}, font scale x${FONT_SCALE:-1.0}, theme ${THEME:-light}${A11Y}, language $LOCALE."
 CODE=0
 # The map maker's agent, for the forms the robot could not pass: map_agent <model> <folder>
@@ -127,9 +156,10 @@ map_agent() {
   mkdir -p "$dir"
   ECR_ACTION_LOG="$PWD/$dir/actions.tsv"; export ECR_ACTION_LOG; : > "$ECR_ACTION_LOG"
   adb shell am force-stop "$APP_ID"; adb shell pm clear "$APP_ID" >/dev/null   # a clean start, as the trace's launchApp
+  bind_ime || exit 1   # that unbound the keyboard when the app is the keyboard
   adb shell monkey -p "$APP_ID" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 6
   PATH="$PWD/scripts/android/shim:$PATH" claude -p "Read briefs/map.md and personas.json. A robot with no model already mapped this app: results/$PERSONA/report.md lists the screens it found and, under 'Forms the robot could not pass', the forms where it stopped. Do not map again what it found: go to each of those forms, find what they need to go further (test data only) and map the screens behind them. Your folder is $dir: take screenshots with python3 scripts/android/screen.py $dir NN, and write report.md and findings.json there. PERSONA=$PERSONA PLATFORM=android APP_ID=$APP_ID. $SETTINGS" \
-    --model "$model" --max-turns 200 --output-format json --tools "$AGENT_TOOLS" --allowedTools "$ALLOWED" \
+    --model "$model" --max-turns 200 --output-format json --tools "$AGENT_TOOLS" --allowedTools "$ALLOWED" ${DENIED:+--disallowedTools "$DENIED"} \
     > results/agent-output.json 2> results/agent-errors.txt
   CODE=$?
   python3 scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || true
@@ -138,6 +168,7 @@ map_agent() {
 case "${MAP:-none}" in
   robot|robot+agent|robot+haiku)
     PATH="$PWD/scripts/android/shim:$PATH" python3 scripts/android/crawl.py "results/$PERSONA" --app-id "$APP_ID" --persona "$PERSONA" || true
+    bind_ime || exit 1   # the robot restarts the app with pm clear, which unbinds a keyboard
     BLOCKED=$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1])).get("blocked", [])))' "results/$PERSONA/findings.json" 2>/dev/null || echo 0)
     if [ "$MAP" != robot ] && [ "$BLOCKED" -gt 0 ]; then
       source scripts/llm_env.sh || exit 1
@@ -166,8 +197,14 @@ case "${MAP:-none}" in
     ECR_ACTION_LOG="$PWD/results/$PERSONA/actions.tsv"
     export ECR_ACTION_LOG
     : > "$ECR_ACTION_LOG"
-    PATH="$PWD/scripts/android/shim:$PATH" claude -p "Read $BRIEF and personas.json, then do the mission until the final report. PERSONA=$PERSONA PLATFORM=android APP_ID=$APP_ID. $SETTINGS Report anything that does not fit this screen (cut text, off-screen buttons, broken layout)." \
-      --model "${MODEL:-sonnet}" --max-turns 400 --output-format json --tools "$AGENT_TOOLS" --allowedTools "$ALLOWED" \
+    HOST_NOTE=""
+    if [ "$HAS_IME" = true ]; then
+      # A text field the keyboard can be tried in with no way to send anything: the Contacts "new contact" form.
+      adb shell am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact >/dev/null 2>&1; sleep 4
+      HOST_NOTE="The phone's keyboard is FluxBoard ($IME_ID) and the Contacts new-contact form is open as a safe text field to type in (nothing there can be sent). Open the FluxBoard app with: adb shell monkey -p $APP_ID -c android.intent.category.LAUNCHER 1"
+    fi
+    PATH="$PWD/scripts/android/shim:$PATH" claude -p "Read $BRIEF and personas.json, then do the mission until the final report. PERSONA=$PERSONA PLATFORM=android APP_ID=$APP_ID. $SETTINGS $HOST_NOTE Report anything that does not fit this screen (cut text, off-screen buttons, broken layout)." \
+      --model "${MODEL:-sonnet}" --max-turns 400 --output-format json --tools "$AGENT_TOOLS" --allowedTools "$ALLOWED" ${DENIED:+--disallowedTools "$DENIED"} \
       > results/agent-output.json 2> results/agent-errors.txt
     CODE=$?
     python3 scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || true

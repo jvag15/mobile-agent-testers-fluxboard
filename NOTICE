@@ -7,3 +7,7 @@ code, keep the copyright notice and the license text.
 
 If you use it in a product, a paper or a talk, a link to the repository is
 appreciated. CITATION.cff gives the reference.
+
+This copy is adapted to test the FluxBoard keyboard
+(https://github.com/uncoalesced/fluxboard): FluxBoard-specific brief, personas,
+keyboard setup in scripts/android/run_agent.sh and workflow defaults.

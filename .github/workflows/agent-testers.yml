@@ -12,7 +12,7 @@ on:
         description: Android personas from personas.json (comma-separated, all = every Android persona, none = skip Android)
         default: "zoe,anna"
       ios_personas:
-        description: iOS personas from personas.json (FluxBoard is Android-only: leave none)
+        description: "iOS personas from personas.json (FluxBoard is Android-only, leave none)"
         default: "none"
       web_personas:
         description: Web personas from personas.json, a phone's browser on web_url (comma-separated, all = every web persona, none = skip the web)

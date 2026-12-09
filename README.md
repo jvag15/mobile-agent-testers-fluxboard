@@ -36,18 +36,31 @@ gh secret set CLAUDE_CODE_OAUTH_TOKEN                # paste it
 # or an Anthropic API key:  gh secret set ANTHROPIC_API_KEY
 ```
 
-### Another model provider
+### NVIDIA NIM
+
+Claude Code speaks Anthropic's format and NIM speaks OpenAI's, so the workflow starts a small local
+[LiteLLM](https://github.com/BerriAI/litellm) proxy ([scripts/nim_proxy.sh](scripts/nim_proxy.sh)) between them.
+You only name the model and store the key:
+
+```bash
+gh secret set NVIDIA_NIM_API_KEY      # from build.nvidia.com
+gh workflow run agent-testers.yml -f nim_model=<org/model-name> -f android_personas=zoe
+```
+
+Pick a NIM model that takes image input and supports tool calls: the agents steer from screenshots. Which
+models do is on build.nvidia.com and changes, so check it, then read the first run's screenshots and report
+before trusting the model with the other personas. The key is only given to the proxy step, not to the agent.
+
+### Other providers
 
 Any API that speaks Anthropic's Messages format works through `llm_base_url` and the `LLM_API_KEY`
-secret ([docs/cheaper-models.md](docs/cheaper-models.md) lists endpoints). OpenAI and NVIDIA NIM
-speak the OpenAI format, so they need a translating proxy in between, or go through OpenRouter:
+secret ([docs/cheaper-models.md](docs/cheaper-models.md) lists endpoints). OpenAI models are reachable
+through OpenRouter's Anthropic-compatible endpoint:
 
 ```bash
 gh secret set LLM_API_KEY
 gh workflow run agent-testers.yml -f llm_base_url=https://openrouter.ai/api -f model=<model that reads images> -f android_personas=zoe
 ```
-
-The agents steer from screenshots, so the model must take image input and call tools reliably.
 
 ## Run it
 

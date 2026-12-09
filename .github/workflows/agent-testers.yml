@@ -62,6 +62,9 @@ on:
       llm_base_url:
         description: "Optional: any Anthropic-compatible API instead of Claude (OpenRouter, DeepSeek, Kimi, GLM...), key in the LLM_API_KEY secret. Quality depends on how well the model reads screenshots and reasons: docs/cheaper-models.md"
         default: ""
+      nim_model:
+        description: "Optional: run the agents on an NVIDIA NIM model (id from build.nvidia.com, like org/model-name; it must read images and call tools). Key in the NVIDIA_NIM_API_KEY secret. A local proxy translates Claude Code's requests; leave llm_base_url empty"
+        default: ""
       block_hosts:
         description: Hosts the app must not reach during tests (analytics, ads), space-separated
         default: "app.posthog.com eu.i.posthog.com us.i.posthog.com graph.facebook.com api.mixpanel.com api2.amplitude.com"
@@ -322,6 +325,15 @@ jobs:
           sudo iptables -I OUTPUT -m owner --gid-owner noinet ! -o lo -j REJECT
           sudo ip6tables -I OUTPUT -m owner --gid-owner noinet ! -o lo -j REJECT
 
+      # nim_model: Claude Code speaks Anthropic's format and NIM speaks OpenAI's, so a local proxy sits between them.
+      # Its own step, so the NIM key lives in the proxy process and not in the agent's environment.
+      - name: NVIDIA NIM proxy (nim_model)
+        if: inputs.nim_model != ''
+        env:
+          NIM_MODEL: ${{ inputs.nim_model }}
+          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+        run: bash scripts/nim_proxy.sh
+
       - name: Emulator + agent
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -338,9 +350,9 @@ jobs:
           GEO: ${{ matrix.geo }}
           APP_ID: ${{ inputs.app_id }}
           BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
-          MODEL: ${{ inputs.model }}
-          LLM_BASE_URL: ${{ inputs.llm_base_url }}
-          LLM_API_KEY: ${{ (inputs.replay_traces == '' || inputs.repair != '') && secrets.LLM_API_KEY || '' }}
+          MODEL: ${{ inputs.nim_model != '' && inputs.nim_model || inputs.model }}
+          LLM_BASE_URL: ${{ inputs.nim_model != '' && 'http://127.0.0.1:4000' || inputs.llm_base_url }}
+          LLM_API_KEY: ${{ inputs.nim_model != '' && 'sk-nim-local' || ((inputs.replay_traces == '' || inputs.repair != '') && secrets.LLM_API_KEY || '') }}
           BLOCK_HOSTS: ${{ inputs.block_hosts }}
           RECORD_VIDEO: ${{ inputs.record_video }}
           REPLAY_PATH: ${{ inputs.replay_path }}

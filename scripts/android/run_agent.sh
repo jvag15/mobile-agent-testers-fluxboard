@@ -35,14 +35,20 @@ adb install -r -g app.apk || adb install -r app.apk
 # silently tested the stock keyboard would be worse than a run that stops.
 IME_ID="$APP_ID/.keyboardcore.ime.StickyKeysIME"
 HAS_IME=false
-if adb shell ime list -a -s 2>/dev/null | grep -q "^$APP_ID/"; then HAS_IME=true; fi
+# the package scan can trail the install by several seconds, so ask a few times before deciding the app is no keyboard
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  if adb shell ime list -a -s 2>/dev/null | tr -d '' | grep -q "^$APP_ID/"; then HAS_IME=true; break; fi
+  sleep 2
+done
+echo "Input method in the APK: $HAS_IME"
 bind_ime() {
   [ "$HAS_IME" = true ] || return 0
   local i
   for i in 1 2 3 4 5 6 7 8; do
     adb shell ime enable "$IME_ID" >/dev/null 2>&1
     adb shell ime set "$IME_ID" >/dev/null 2>&1
-    [ "$(adb shell settings get secure default_input_method | tr -d '')" = "$IME_ID" ] && { echo "Keyboard bound: $IME_ID"; return 0; }
+    [ "$(adb shell settings get secure default_input_method | tr -d '
+')" = "$IME_ID" ] && { echo "Keyboard bound: $IME_ID"; return 0; }
     sleep 2
   done
   echo "::error::could not make $IME_ID the active keyboard: the run would test the stock one"

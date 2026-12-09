@@ -2,9 +2,7 @@
 
 Each Android tester leaves its path in `trace.json` ([docs/replay.md](replay.md)). The dashboard draws every screen of the app as a map, puts the paths of the testers on it, and lets you comment each screen or turn what is wrong on it into a check that the replay verifies.
 
-<a href="https://pierridotite.github.io/mobile-agent-testers/"><img src="../assets/dashboard.png" alt="The map of LocalSend: every screen as a card, read left to right from the launch, a colored line for each tester, dashed lines where only the robot went, an overview on the right" width="900"></a>
 
-[Try the demo online](https://pierridotite.github.io/mobile-agent-testers/), on LocalSend, a real open-source app, or [watch the video](../assets/dashboard-demo.mp4).
 
 ```bash
 bash scripts/collect.sh <run id>                 # decrypts the results into runs/<run id>/

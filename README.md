@@ -44,7 +44,7 @@ You only name the model and store the key:
 
 ```bash
 gh secret set NVIDIA_NIM_API_KEY      # from build.nvidia.com
-gh workflow run agent-testers.yml -f nim_model=<org/model-name> -f android_personas=zoe
+gh workflow run agent-testers.yml -f llm_base_url=nim -f model=<org/model-name> -f android_personas=zoe
 ```
 
 Pick a NIM model that takes image input and supports tool calls: the agents steer from screenshots. Which

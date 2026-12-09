@@ -1,4 +1,4 @@
-"""scripts/nim_proxy.sh: the local proxy that lets an agent run on an NVIDIA NIM model (nim_model input)."""
+"""scripts/nim_proxy.sh: the local proxy that lets an agent run on an NVIDIA NIM model (llm_base_url=nim)."""
 import os
 import subprocess
 import tempfile
@@ -37,8 +37,8 @@ class NimProxy(unittest.TestCase):
         self.assertIn("NVIDIA_NIM_API_KEY", out.stderr)
 
     def test_the_workflow_points_the_agent_at_the_proxy_only_when_asked(self):
-        self.assertIn("inputs.nim_model != '' && 'http://127.0.0.1:4000' || inputs.llm_base_url", WORKFLOW)
-        self.assertIn("if: inputs.nim_model != ''", WORKFLOW)
+        self.assertIn("inputs.llm_base_url == 'nim' && 'http://127.0.0.1:4000' || inputs.llm_base_url", WORKFLOW)
+        self.assertIn("if: inputs.llm_base_url == 'nim'", WORKFLOW)
         # the key is given to the proxy step alone, never to the agent's step
         self.assertEqual(WORKFLOW.count("NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}"), 1)
 

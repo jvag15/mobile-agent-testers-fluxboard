@@ -8,7 +8,7 @@ set -euo pipefail
 : "${NIM_MODEL:?NIM_MODEL is required}"
 PORT=${NIM_PORT:-4000}
 # The id goes into a YAML file and a command line: refuse anything that is not a model id.
-case "$NIM_MODEL" in *[!A-Za-z0-9._/:-]*|"") echo "::error::nim_model is not a valid model id" >&2; exit 1 ;; esac
+case "$NIM_MODEL" in *[!A-Za-z0-9._/:-]*|"") echo "::error::the model input is not a valid model id" >&2; exit 1 ;; esac
 CONFIG=${NIM_CONFIG:-nim-proxy.yaml}
 # drop_params: Claude Code sends fields (thinking, cache_control...) a NIM model does not know
 cat > "$CONFIG" <<YAML
@@ -23,7 +23,7 @@ general_settings:
   master_key: "sk-nim-local"
 YAML
 [ "${NIM_PRINT_CONFIG:-}" = 1 ] && { cat "$CONFIG"; exit 0; }
-[ -n "${NVIDIA_NIM_API_KEY:-}" ] || { echo "::error::nim_model is set but the NVIDIA_NIM_API_KEY secret is empty" >&2; exit 1; }
+[ -n "${NVIDIA_NIM_API_KEY:-}" ] || { echo "::error::llm_base_url=nim but the NVIDIA_NIM_API_KEY secret is empty" >&2; exit 1; }
 python3 -m pip install -q "litellm[proxy]==1.113.0"
 nohup litellm --config "$CONFIG" --host 127.0.0.1 --port "$PORT" > nim-proxy.log 2>&1 &
 for _ in $(seq 1 60); do
